@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Controle de Atividades - Planilha Colaborativa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#5D5CDE',
+                        'primary-hover': '#4B4BC8'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .avatar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-white dark:bg-gray-900 transition-colors duration-200">
+    <div class="container mx-auto px-4 py-6 max-w-7xl">
+        <!-- Setup Notice -->
+        <div id="setupNotice" class="mb-6 bg-green-50 dark:bg-green-900 border border-green-200 dark:border-green-700 rounded-lg p-4">
+            <div class="flex items-start">
+                <div class="flex-shrink-0">
+                    <span class="text-green-400">📋</span>
+                </div>
+                <div class="ml-3">
+                    <h3 class="text-sm font-medium text-green-800 dark:text-green-300">Configuração Simples - Google Sheets</h3>
+                    <div class="mt-2 text-sm text-green-700 dark:text-green-400">
+                        <p class="mb-2">Para usar este sistema, você precisa de uma planilha Google Sheets:</p>
+                        <ol class="list-decimal list-inside space-y-1 ml-4">
+                            <li>Acesse <a href="https://sheets.google.com" target="_blank" class="underline font-medium">sheets.google.com</a></li>
+                            <li>Crie uma nova planilha em branco</li>
+                            <li>Compartilhe como "Qualquer pessoa com o link pode editar"</li>
+                            <li>Copie o ID da URL (entre /d/ e /edit)</li>
+                            <li>Clique no botão abaixo para configurar</li>
+                        </ol>
+                        <button onclick="showSheetSetup()" class="mt-3 px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700 transition-colors">
+                            📊 Conectar Planilha
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Header -->
+        <div class="mb-8">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+                        Sistema de Controle de Atividades
+                    </h1>
+                    <p class="text-gray-600 dark:text-gray-400">
+                        Baseado em Google Sheets - colaborativo e em tempo real
+                    </p>
+                </div>
+                
+                <!-- Connection Status -->
+                <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                    <div class="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg">
+                        <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Planilha:</span>
+                        <span id="currentSheet" class="text-sm font-mono text-primary">Não conectada</span>
+                        <button onclick="disconnectSheet()" id="disconnectBtn" class="text-xs text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hidden">
+                            ✕
+                        </button>
+                    </div>
+                    <button onclick="openSheetInBrowser()" id="openSheetBtn" disabled
+                            class="px-4 py-2 bg-gray-400 text-white rounded-lg font-medium cursor-not-allowed transition-colors duration-200">
+                        📊 Abrir Planilha
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 mt-4">
+                <div id="syncStatus" class="flex items-center gap-2 text-sm">
+                    <span id="syncIndicator" class="w-2 h-2 bg-gray-400 rounded-full"></span>
+                    <span class="text-gray-600 dark:text-gray-400">Configure a planilha primeiro</span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="manualSync()" id="syncBtn" disabled
+                            class="text-sm px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-400 rounded cursor-not-allowed transition-colors duration-200">
+                        🔄 Atualizar Dados
+                    </button>
+                    <span id="lastSync" class="text-xs text-gray-500 dark:text-gray-400 hidden">
+                        Última atualização: nunca
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="mb-6">
+            <nav class="flex flex-wrap gap-2">
+                <button onclick="showView('calendar')" 
+                        class="view-btn px-4 py-2 rounded-lg font-medium transition-colors duration-200 bg-primary text-white">
+                    📅 Calendário
+                </button>
+                <button onclick="showView('team')" 
+                        class="view-btn px-4 py-2 rounded-lg font-medium transition-colors duration-200 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+                    👥 Equipe
+                </button>
+                <button onclick="showView('activities')" 
+                        class="view-btn px-4 py-2 rounded-lg font-medium transition-colors duration-200 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+                    📋 Atividades
+                </button>
+            </nav>
+        </div>
+
+        <!-- Calendar View -->
+        <div id="calendar-view" class="view">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4 sm:mb-0">
+                        Calendário de Atividades
+                    </h2>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Mês:</label>
+                            <select id="monthSelect" onchange="updateCalendar()" 
+                                    class="px-3 py-1 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                                <option value="0">Janeiro</option>
+                                <option value="1">Fevereiro</option>
+                                <option value="2">Março</option>
+                                <option value="3">Abril</option>
+                                <option value="4">Maio</option>
+                                <option value="5">Junho</option>
+                                <option value="6">Julho</option>
+                                <option value="7">Agosto</option>
+                                <option value="8">Setembro</option>
+                                <option value="9">Outubro</option>
+                                <option value="10">Novembro</option>
+                                <option value="11">Dezembro</option>
+                            </select>
+                        </div>
+                        <button onclick="showAddActivityModal()" id="addActivityBtn" disabled
+                                class="px-4 py-2 bg-gray-400 text-white rounded-lg font-medium cursor-not-allowed transition-colors duration-200">
+                            + Nova Atividade
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Calendar Grid -->
+                <div class="grid grid-cols-7 gap-1 mb-4">
+                    <div class="text-center font-semibold text-gray-700 dark:text-gray-300 py-2">Dom</div>
+                    <div class="text-center font-semibold text-gray-700 dark:text-gray-300 py-2">Seg</div>
+                    <div class="text-center font-semibold text-gray-700 dark:text-gray-300 py-2">Ter</div>
+                    <div class="text-center font-semibold text-gray-700 dark:text-gray-300 py-2">Qua</div>
+                    <div class="text-center font-semibold text-gray-700 dark:text-gray-300 py-2">Qui</div>
+                    <div class="text-center font-semibold text-gray-700 dark:text-gray-300 py-2">Sex</div>
+                    <div class="text-center font-semibold text-gray-700 dark:text-gray-300 py-2">Sáb</div>
+                </div>
+                <div id="calendar-grid" class="grid grid-cols-7 gap-1">
+                    <!-- Calendar days will be generated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Team View -->
+        <div id="team-view" class="view hidden">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Nossa Equipe</h2>
+                    <button onclick="showAddCollaboratorModal()" id="addCollaboratorBtn" disabled
+                            class="px-4 py-2 bg-gray-400 text-white rounded-lg font-medium cursor-not-allowed transition-colors duration-200">
+                        + Novo Colaborador
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="team-grid">
+                    <!-- Team members will be generated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Activities View -->
+        <div id="activities-view" class="view hidden">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4 sm:mb-0">
+                        Lista de Atividades
+                    </h2>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <select id="filterCollaborator" onchange="filterActivities()" 
+                                class="px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                            <option value="">Todos os colaboradores</option>
+                        </select>
+                        <select id="filterStatus" onchange="filterActivities()" 
+                                class="px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                            <option value="">Todos os status</option>
+                            <option value="pendente">Pendente</option>
+                            <option value="em-andamento">Em Andamento</option>
+                            <option value="concluido">Concluído</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="activities-list" class="space-y-4">
+                    <!-- Activities will be listed here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sheet Setup Modal -->
+    <div id="sheetSetupModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-lg w-full mx-4">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">📊 Conectar Google Sheets</h3>
+            
+            <div class="space-y-4">
+                <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 text-sm text-gray-700 dark:text-gray-300">
+                    <p class="mb-2"><strong>Como configurar:</strong></p>
+                    <ol class="list-decimal list-inside space-y-1">
+                        <li>Acesse <a href="https://sheets.google.com" target="_blank" class="text-primary underline">sheets.google.com</a></li>
+                        <li>Clique em "+ Planilha em branco"</li>
+                        <li>No canto superior direito, clique em "Compartilhar"</li>
+                        <li>Em "Acesso geral", escolha "Qualquer pessoa com o link"</li>
+                        <li>Mude para "Editor" e clique em "Concluído"</li>
+                        <li>Copie o ID da URL (parte entre /d/ e /edit)</li>
+                    </ol>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        ID da Planilha Google Sheets
+                    </label>
+                    <input type="text" id="sheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+                           class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        Exemplo de URL: https://docs.google.com/spreadsheets/d/<strong>1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms</strong>/edit
+                    </p>
+                </div>
+                
+                <div class="bg-yellow-50 dark:bg-yellow-900 border border-yellow-200 dark:border-yellow-700 rounded-lg p-3">
+                    <p class="text-sm text-yellow-800 dark:text-yellow-300">
+                        ⚠️ Certifique-se de que a planilha está configurada como "Qualquer pessoa com o link pode editar"
+                    </p>
+                </div>
+            </div>
+            
+            <div class="flex justify-end space-x-3 mt-6">
+                <button type="button" onclick="closeSheetSetup()" 
+                        class="px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors duration-200">
+                    Cancelar
+                </button>
+                <button onclick="connectToSheet()" 
+                        class="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg transition-colors duration-200">
+                    🔗 Conectar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Activity Modal -->
+    <div id="activityModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full mx-4">
+            <h3 id="modalTitle" class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Nova Atividade</h3>
+            
+            <form onsubmit="saveActivity(event)">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Título</label>
+                        <input type="text" id="activityTitle" required 
+                               class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Descrição</label>
+                        <textarea id="activityDescription" rows="3" 
+                                  class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white"></textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Colaborador</label>
+                        <select id="activityCollaborator" required 
+                                class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                            <option value="">Selecione um colaborador</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data</label>
+                        <input type="date" id="activityDate" required 
+                               class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status</label>
+                        <select id="activityStatus" 
+                                class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                            <option value="pendente">Pendente</option>
+                            <option value="em-andamento">Em Andamento</option>
+                            <option value="concluido">Concluído</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3 mt-6">
+                    <button type="button" onclick="closeModal()" 
+                            class="px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors duration-200">
+                        Cancelar
+                    </button>
+                    <button type="submit" 
+                            class="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg transition-colors duration-200">
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Collaborator Modal -->
+    <div id="collaboratorModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full mx-4">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Novo Colaborador</h3>
+            
+            <form onsubmit="saveCollaborator(event)">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nome</label>
+                        <input type="text" id="collaboratorName" required 
+                               class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cargo</label>
+                        <input type="text" id="collaboratorRole" required 
+                               class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">URL da Foto</label>
+                        <input type="url" id="collaboratorPhoto" placeholder="https://exemplo.com/foto.jpg"
+                               class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            Cole o link de uma foto ou deixe vazio para usar avatar automático
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3 mt-6">
+                    <button type="button" onclick="closeCollaboratorModal()" 
+                            class="px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors duration-200">
+                        Cancelar
+                    </button>
+                    <button type="submit" 
+                            class="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg transition-colors duration-200">
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Dark mode setup
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            if (event.matches) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+
+        // Global state
+        let currentSheetId = null;
+        let collaborators = [];
+        let activities = [];
+        let currentMonth = new Date().getMonth();
+        let currentYear = new Date().getFullYear();
+        let editingActivityId = null;
+        let syncInterval = null;
+
+        // Google Sheets API URLs
+        const SHEETS_BASE_URL = 'https://docs.google.com/spreadsheets/d/';
+
+        // Avatar generation
+        function generateAvatar(name) {
+            const colors = [
+                'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+                'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+                'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+                'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)',
+                'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            ];
+            const hash = name.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
+            return colors[hash % colors.length];
+        }
+
+        // Sheet management
+        function showSheetSetup() {
+            const saved = localStorage.getItem('sheet_id');
+            if (saved) {
+                document.getElementById('sheetId').value = saved;
+            }
+            document.getElementById('sheetSetupModal').classList.remove('hidden');
+        }
+
+        function closeSheetSetup() {
+            document.getElementById('sheetSetupModal').classList.add('hidden');
+        }
+
+        async function connectToSheet() {
+            const sheetId = document.getElementById('sheetId').value.trim();
+            if (!sheetId) {
+                showAlert('Por favor, digite o ID da planilha');
+                return;
+            }
+
+            updateSyncStatus('syncing', 'Conectando à planilha...');
+            
+            try {
+                // Test connection
+                await testSheetConnection(sheetId);
+                
+                // Save and initialize
+                localStorage.setItem('sheet_id', sheetId);
+                currentSheetId = sheetId;
+                
+                // Setup sheet structure
+                await initializeSheetStructure();
+                
+                // Hide setup notice
+                document.getElementById('setupNotice').classList.add('hidden');
+                
+                // Update UI
+                document.getElementById('currentSheet').textContent = sheetId.substring(0, 8) + '...';
+                document.getElementById('disconnectBtn').classList.remove('hidden');
+                
+                // Enable features
+                enableSheetFeatures();
+                
+                updateSyncStatus('connected', 'Conectado à planilha');
+                closeSheetSetup();
+                
+                // Load data
+                await loadDataFromSheet();
+                startAutoSync();
+                
+                showAlert('Conectado à planilha com sucesso!');
+                
+            } catch (error) {
+                console.error('Erro ao conectar:', error);
+                updateSyncStatus('error', 'Erro ao conectar');
+                showAlert('Erro ao conectar à planilha. Verifique:\n1. ID da planilha está correto\n2. Planilha está compartilhada como "Editor"\n3. Você tem acesso à internet');
+            }
+        }
+
+        async function testSheetConnection(sheetId) {
+            const url = `${SHEETS_BASE_URL}${sheetId}/gviz/tq?tqx=out:csv&sheet=Colaboradores`;
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error('Não foi possível acessar a planilha');
+            }
+        }
+
+        async function initializeSheetStructure() {
+            // Since we can't directly write to sheets via API without authentication,
+            // we'll provide instructions to the user
+            showAlert(`📋 Configure sua planilha:
+
+1. Abra a planilha no Google Sheets
+2. Crie 2 abas: "Colaboradores" e "Atividades"
+3. Na aba "Colaboradores", adicione no cabeçalho (linha 1):
+   A1: ID | B1: Nome | C1: Cargo | D1: Foto
+
+4. Na aba "Atividades", adicione no cabeçalho (linha 1):
+   A1: ID | B1: Título | C1: Descrição | D1: Colaborador | E1: Data | F1: Status
+
+5. Clique em "OK" para continuar`);
+        }
+
+        function disconnectSheet() {
+            if (syncInterval) {
+                clearInterval(syncInterval);
+                syncInterval = null;
+            }
+            
+            currentSheetId = null;
+            localStorage.removeItem('sheet_id');
+            collaborators = [];
+            activities = [];
+            
+            updateSyncStatus('offline', 'Configure a planilha primeiro');
+            document.getElementById('currentSheet').textContent = 'Não conectada';
+            document.getElementById('disconnectBtn').classList.add('hidden');
+            document.getElementById('setupNotice').classList.remove('hidden');
+            
+            disableSheetFeatures();
+            
+            renderCalendar();
+            renderTeam();
+            renderActivities();
+        }
+
+        function enableSheetFeatures() {
+            const buttons = ['syncBtn', 'addActivityBtn', 'addCollaboratorBtn', 'openSheetBtn'];
+            buttons.forEach(id => {
+                const btn = document.getElementById(id);
+                btn.disabled = false;
+                btn.classList.remove('bg-gray-400', 'cursor-not-allowed');
+                btn.classList.add('bg-primary', 'hover:bg-primary-hover', 'cursor-pointer');
+            });
+        }
+
+        function disableSheetFeatures() {
+            const buttons = ['syncBtn', 'addActivityBtn', 'addCollaboratorBtn', 'openSheetBtn'];
+            buttons.forEach(id => {
+                const btn = document.getElementById(id);
+                btn.disabled = true;
+                btn.classList.add('bg-gray-400', 'cursor-not-allowed');
+                btn.classList.remove('bg-primary', 'hover:bg-primary-hover', 'cursor-pointer');
+            });
+        }
+
+        function openSheetInBrowser() {
+            if (currentSheetId) {
+                window.open(`${SHEETS_BASE_URL}${currentSheetId}/edit`, '_blank');
+            }
+        }
+
+        // Data loading
+        async function loadDataFromSheet() {
+            if (!currentSheetId) return;
+            
+            try {
+                // Load collaborators
+                const collabUrl = `${SHEETS_BASE_URL}${currentSheetId}/gviz/tq?tqx=out:csv&sheet=Colaboradores`;
+                const collabResponse = await fetch(collabUrl);
+                if (collabResponse.ok) {
+                    const collabCsv = await collabResponse.text();
+                    collaborators = parseCollaboratorsCSV(collabCsv);
+                }
+
+                // Load activities
+                const actUrl = `${SHEETS_BASE_URL}${currentSheetId}/gviz/tq?tqx=out:csv&sheet=Atividades`;
+                const actResponse = await fetch(actUrl);
+                if (actResponse.ok) {
+                    const actCsv = await actResponse.text();
+                    activities = parseActivitiesCSV(actCsv);
+                }
+
+                // Update UI
+                renderCalendar();
+                renderTeam();
+                renderActivities();
+                updateCollaboratorSelects();
+                
+                // Update last sync time
+                document.getElementById('lastSync').textContent = `Última atualização: ${new Date().toLocaleTimeString('pt-BR')}`;
+                document.getElementById('lastSync').classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('Erro ao carregar dados:', error);
+                showAlert('Erro ao carregar dados da planilha. Verifique se as abas "Colaboradores" e "Atividades" existem.');
+            }
+        }
+
+        function parseCollaboratorsCSV(csv) {
+            const lines = csv.split('\n').filter(line => line.trim());
+            if (lines.length <= 1) return []; // Only header or empty
+            
+            return lines.slice(1).map((line, index) => {
+                const values = parseCSVLine(line);
+                return {
+                    id: parseInt(values[0]) || (index + 1),
+                    name: values[1] || '',
+                    role: values[2] || '',
+                    photo: values[3] || ''
+                };
+            }).filter(c => c.name); // Filter out empty names
+        }
+
+        function parseActivitiesCSV(csv) {
+            const lines = csv.split('\n').filter(line => line.trim());
+            if (lines.length <= 1) return []; // Only header or empty
+            
+            return lines.slice(1).map((line, index) => {
+                const values = parseCSVLine(line);
+                return {
+                    id: parseInt(values[0]) || (index + 1),
+                    title: values[1] || '',
+                    description: values[2] || '',
+                    collaboratorId: parseInt(values[3]) || null,
+                    date: values[4] || '',
+                    status: values[5] || 'pendente'
+                };
+            }).filter(a => a.title); // Filter out empty titles
+        }
+
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current.trim());
+            
+            return result;
+        }
+
+        // Sync functions
+        function updateSyncStatus(status, message) {
+            const indicator = document.getElementById('syncIndicator');
+            const statusText = document.querySelector('#syncStatus span:last-child');
+            
+            switch(status) {
+                case 'syncing':
+                    indicator.className = 'w-2 h-2 bg-yellow-500 rounded-full animate-pulse';
+                    statusText.textContent = message || 'Sincronizando...';
+                    break;
+                case 'connected':
+                    indicator.className = 'w-2 h-2 bg-green-500 rounded-full';
+                    statusText.textContent = message || 'Conectado';
+                    break;
+                case 'offline':
+                    indicator.className = 'w-2 h-2 bg-gray-400 rounded-full';
+                    statusText.textContent = message || 'Desconectado';
+                    break;
+                case 'error':
+                    indicator.className = 'w-2 h-2 bg-red-500 rounded-full';
+                    statusText.textContent = message || 'Erro na conexão';
+                    break;
+            }
+        }
+
+        async function manualSync() {
+            if (!currentSheetId) return;
+            updateSyncStatus('syncing', 'Atualizando...');
+            await loadDataFromSheet();
+            updateSyncStatus('connected', 'Atualizado');
+        }
+
+        function startAutoSync() {
+            if (syncInterval) clearInterval(syncInterval);
+            syncInterval = setInterval(() => {
+                loadDataFromSheet();
+            }, 30000); // Sync every 30 seconds
+        }
+
+        // Utility functions
+        function getCollaboratorById(id) {
+            return collaborators.find(c => c.id === id);
+        }
+
+        function getStatusColor(status) {
+            switch(status) {
+                case 'pendente': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
+                case 'em-andamento': return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
+                case 'concluido': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
+                default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
+            }
+        }
+
+        function getStatusIcon(status) {
+            switch(status) {
+                case 'pendente': return '⏳';
+                case 'em-andamento': return '🔄';
+                case 'concluido': return '✅';
+                default: return '📋';
+            }
+        }
+
+        function showAlert(message) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-sm w-full mx-4">
+                    <p class="text-gray-700 dark:text-gray-300 mb-4 whitespace-pre-line">${message}</p>
+                    <div class="flex justify-end">
+                        <button class="px-4 py-2 bg-primary text-white hover:bg-primary-hover rounded transition-colors duration-200" onclick="this.closest('.fixed').remove()">OK</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function showConfirmDialog(message, onConfirm) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-sm w-full mx-4">
+                    <p class="text-gray-700 dark:text-gray-300 mb-4">${message}</p>
+                    <div class="flex justify-end space-x-3">
+                        <button class="px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors duration-200" onclick="this.closest('.fixed').remove()">Cancelar</button>
+                        <button class="px-4 py-2 bg-red-500 text-white hover:bg-red-600 rounded transition-colors duration-200" onclick="this.closest('.fixed').remove(); (${onConfirm})()">Confirmar</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // View management
+        function showView(viewName) {
+            document.querySelectorAll('.view').forEach(view => view.classList.add('hidden'));
+            document.getElementById(`${viewName}-view`).classList.remove('hidden');
+            
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.className = 'view-btn px-4 py-2 rounded-lg font-medium transition-colors duration-200 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300';
+            });
+            event.target.className = 'view-btn px-4 py-2 rounded-lg font-medium transition-colors duration-200 bg-primary text-white';
+
+            if (viewName === 'calendar') updateCalendar();
+            if (viewName === 'team') renderTeam();
+            if (viewName === 'activities') renderActivities();
+        }
+
+        // Team rendering
+        function renderTeam() {
+            const teamGrid = document.getElementById('team-grid');
+            
+            if (collaborators.length === 0) {
+                teamGrid.innerHTML = `
+                    <div class="col-span-full text-center py-8 text-gray-500 dark:text-gray-400">
+                        Nenhum colaborador encontrado. ${currentSheetId ? 'Adicione colaboradores na planilha ou clique em "Novo Colaborador"' : 'Conecte-se a uma planilha primeiro.'}
+                    </div>
+                `;
+                return;
+            }
+            
+            teamGrid.innerHTML = collaborators.map(collaborator => {
+                const activityCount = activities.filter(a => a.collaboratorId === collaborator.id).length;
+                const avatarStyle = collaborator.photo ? 
+                    `background-image: url('${collaborator.photo}')` : 
+                    `background: ${generateAvatar(collaborator.name)}`;
+                
+                return `
+                    <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-6 text-center">
+                        <div class="w-20 h-20 rounded-full mx-auto mb-4 border-2 border-primary ${collaborator.photo ? 'bg-cover bg-center' : 'flex items-center justify-center text-white text-xl font-bold'}" 
+                             style="${avatarStyle}">
+                            ${!collaborator.photo ? collaborator.name.charAt(0).toUpperCase() : ''}
+                        </div>
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">
+                            ${collaborator.name}
+                        </h3>
+                        <p class="text-gray-600 dark:text-gray-400 mb-3">
+                            ${collaborator.role}
+                        </p>
+                        <div class="text-sm text-gray-500 dark:text-gray-400">
+                            ${activityCount} atividades
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Calendar rendering
+        function updateCalendar() {
+            const monthSelect = document.getElementById('monthSelect');
+            currentMonth = parseInt(monthSelect.value);
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const calendarGrid = document.getElementById('calendar-grid');
+            const firstDay = new Date(currentYear, currentMonth, 1);
+            const lastDay = new Date(currentYear, currentMonth + 1, 0);
+            const startDate = new Date(firstDay);
+            startDate.setDate(startDate.getDate() - firstDay.getDay());
+
+            let html = '';
+            for (let i = 0; i < 42; i++) {
+                const date = new Date(startDate);
+                date.setDate(startDate.getDate() + i);
+                
+                const isCurrentMonth = date.getMonth() === currentMonth;
+                const isToday = date.toDateString() === new Date().toDateString();
+                const dateStr = date.toISOString().split('T')[0];
+                const dayActivities = activities.filter(a => a.date === dateStr);
+
+                html += `
+                    <div class="min-h-[100px] p-2 border border-gray-200 dark:border-gray-600 ${isCurrentMonth ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-700'} ${isToday ? 'ring-2 ring-primary' : ''}">
+                        <div class="text-sm font-medium text-gray-900 dark:text-white mb-1">
+                            ${date.getDate()}
+                        </div>
+                        <div class="space-y-1">
+                            ${dayActivities.slice(0, 2).map(activity => {
+                                const collaborator = getCollaboratorById(activity.collaboratorId);
+                                return `
+                                    <div class="text-xs p-1 rounded ${getStatusColor(activity.status)} cursor-pointer"
+                                         onclick="editActivity(${activity.id})">
+                                        ${getStatusIcon(activity.status)} ${activity.title.substring(0, 20)}${activity.title.length > 20 ? '...' : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                            ${dayActivities.length > 2 ? `<div class="text-xs text-gray-500 dark:text-gray-400">+${dayActivities.length - 2} mais</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+            calendarGrid.innerHTML = html;
+            
+            document.getElementById('monthSelect').value = currentMonth;
+        }
+
+        // Activities rendering
+        function renderActivities() {
+            const activitiesList = document.getElementById('activities-list');
+            const filteredActivities = getFilteredActivities();
+            
+            if (filteredActivities.length === 0) {
+                activitiesList.innerHTML = `
+                    <div class="text-center py-8 text-gray-500 dark:text-gray-400">
+                        ${activities.length === 0 ? 
+                            (currentSheetId ? 'Nenhuma atividade encontrada. Adicione atividades na planilha ou clique em "Nova Atividade"' : 'Conecte-se a uma planilha primeiro.') :
+                            'Nenhuma atividade encontrada com os filtros aplicados.'
+                        }
+                    </div>
+                `;
+                return;
+            }
+
+            activitiesList.innerHTML = filteredActivities.map(activity => {
+                const collaborator = getCollaboratorById(activity.collaboratorId);
+                if (!collaborator) return '';
+                
+                const avatarStyle = collaborator.photo ? 
+                    `background-image: url('${collaborator.photo}')` : 
+                    `background: ${generateAvatar(collaborator.name)}`;
+                
+                return `
+                    <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 flex items-start justify-between">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-3 mb-2">
+                                <span class="px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(activity.status)}">
+                                    ${getStatusIcon(activity.status)} ${activity.status.replace('-', ' ').toUpperCase()}
+                                </span>
+                                <span class="text-sm text-gray-600 dark:text-gray-400">
+                                    ${new Date(activity.date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                                </span>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">
+                                ${activity.title}
+                            </h3>
+                            <p class="text-gray-600 dark:text-gray-400 mb-2">
+                                ${activity.description}
+                            </p>
+                            <div class="flex items-center gap-2">
+                                <div class="w-6 h-6 rounded-full border border-gray-300 ${collaborator.photo ? 'bg-cover bg-center' : 'flex items-center justify-center text-white text-xs font-bold'}" 
+                                     style="${avatarStyle}">
+                                    ${!collaborator.photo ? collaborator.name.charAt(0).toUpperCase() : ''}
+                                </div>
+                                <span class="text-sm text-gray-700 dark:text-gray-300">
+                                    ${collaborator.name}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getFilteredActivities() {
+            const collaboratorFilter = document.getElementById('filterCollaborator').value;
+            const statusFilter = document.getElementById('filterStatus').value;
+            
+            return activities.filter(activity => {
+                return (!collaboratorFilter || activity.collaboratorId == collaboratorFilter) &&
+                       (!statusFilter || activity.status === statusFilter);
+            });
+        }
+
+        function filterActivities() {
+            renderActivities();
+        }
+
+        // Modal management
+        function showAddActivityModal() {
+            if (!currentSheetId) {
+                showAlert('Conecte-se a uma planilha primeiro');
+                return;
+            }
+            if (collaborators.length === 0) {
+                showAlert('Adicione pelo menos um colaborador na planilha primeiro');
+                return;
+            }
+            
+            showAlert('📝 Para adicionar uma nova atividade:\n\n1. Abra a planilha no Google Sheets\n2. Vá na aba "Atividades"\n3. Adicione uma nova linha com:\n   - ID (número único)\n   - Título\n   - Descrição\n   - ID do Colaborador\n   - Data (YYYY-MM-DD)\n   - Status (pendente/em-andamento/concluido)\n\n4. Clique em "Atualizar Dados" aqui no sistema');
+        }
+
+        function showAddCollaboratorModal() {
+            if (!currentSheetId) {
+                showAlert('Conecte-se a uma planilha primeiro');
+                return;
+            }
+            
+            showAlert('👥 Para adicionar um novo colaborador:\n\n1. Abra a planilha no Google Sheets\n2. Vá na aba "Colaboradores"\n3. Adicione uma nova linha com:\n   - ID (número único)\n   - Nome\n   - Cargo\n   - URL da Foto (opcional)\n\n4. Clique em "Atualizar Dados" aqui no sistema');
+        }
+
+        // Dummy functions for compatibility
+        function editActivity(id) { showAddActivityModal(); }
+        function closeModal() {}
+        function saveActivity(event) { event.preventDefault(); }
+        function closeCollaboratorModal() {}
+        function saveCollaborator(event) { event.preventDefault(); }
+
+        // Initialize
+        function updateCollaboratorSelects() {
+            const collaboratorSelects = [
+                document.getElementById('activityCollaborator'),
+                document.getElementById('filterCollaborator')
+            ];
+            
+            collaboratorSelects.forEach(select => {
+                const currentValue = select.value;
+                
+                if (select.id === 'filterCollaborator') {
+                    select.innerHTML = '<option value="">Todos os colaboradores</option>';
+                }
+                
+                if (select.id === 'activityCollaborator') {
+                    select.innerHTML = '<option value="">Selecione um colaborador</option>';
+                }
+                
+                collaborators.forEach(collaborator => {
+                    const option = document.createElement('option');
+                    option.value = collaborator.id;
+                    option.textContent = collaborator.name;
+                    select.appendChild(option);
+                });
+                
+                select.value = currentValue;
+            });
+        }
+
+        async function init() {
+            // Set current month
+            document.getElementById('monthSelect').value = currentMonth;
+            
+            // Initialize empty state
+            updateCollaboratorSelects();
+            renderCalendar();
+            renderTeam();
+            renderActivities();
+            
+            // Try to connect to saved sheet
+            const savedSheetId = localStorage.getItem('sheet_id');
+            if (savedSheetId) {
+                document.getElementById('sheetId').value = savedSheetId;
+                await connectToSheet();
+            }
+        }
+
+        // Start the application
+        init();
+    </script>
+</body>
+</html>
